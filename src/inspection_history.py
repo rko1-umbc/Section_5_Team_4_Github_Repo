@@ -131,18 +131,30 @@ for form in forms:
                 attributes, ["GlobalID", "OBJECTID"]
             )
 
+            # Gets the tracking number using the different survey field names
             tracking_no = get_value(
-                attributes, ["SWM_Tracking_No"]
+                attributes,
+                ["SWM_Tracking_No", "swm_tracking_number", "swm"]
             )
 
+            # Removes extra spaces and handles missing tracking numbers
+            if tracking_no is None:
+                tracking_no = ""
+            else:
+                tracking_no = str(tracking_no).strip()
+            
+            # Gets the BMP name and keeps it blank if not provided
             bmp_name = get_value(
                 attributes, ["BMP_Name", "BMPName"]
             )
 
+            if bmp_name is None:
+                bmp_name = ""
+
             inspection_date = get_value(
                 attributes,
                 ["Inspection_Date", "InspectionDate",
-                 "CreationDate", "created_date"]
+                "CreationDate", "created_date"]
             )
 
             status = get_value(
@@ -218,3 +230,19 @@ print("\nInspection history export complete!")
 print("Total records:", len(inspection_history))
 print("CSV file:", csv_path)
 print("JSON file:", json_path)
+
+# Counts records that are missing facility information
+missing_tracking = 0
+missing_names = 0
+
+for record in inspection_history:
+    if not record["tracking_no"]:
+        missing_tracking += 1
+
+    if not record["bmp_name"]:
+        missing_names += 1
+
+# Displays information that still needs to be verified
+print("Records missing tracking numbers:", missing_tracking)
+print("Records missing BMP names:", missing_names)
+
