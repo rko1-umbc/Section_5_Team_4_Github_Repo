@@ -1,9 +1,3 @@
-/* 
-Open the Suggestions tab and choose a template to get started creating different content types for your pop-up. 
-To learn more about using Arcade to create pop-up content visit: 
-https://developers.arcgis.com/arcade/guide/profiles/#popup-element 
-*/
-
 
 var facilityType = Trim(DefaultValue($feature.Facility_Type, ""));
 
@@ -18,7 +12,7 @@ if (Includes([
     "Wet Pond"
 ], facilityType)) {
     formName = "Vegetated Practices";
-    formURL = "https://arcg.is/1XezSX5";
+    formURL = "https://survey123.arcgis.com/share/54ff349cc179453c8761e145054cad4b";
 }
 
 // Permeable Pavement
@@ -30,20 +24,24 @@ else if (facilityType == "Permeable Pavement") {
 // Vegetated Roofs
 else if (facilityType == "Green Roof") {
     formName = "Vegetated Roofs";
-    formURL = "https://arcg.is/1OKSeO4";
+    formURL = "https://survey123.arcgis.com/share/38bea31ea7804534bcdb597138940c50";
 }
 
- // Autofill fields for the Other inspection form
-if (formName == "Other") {
-    formURL = formURL +
-        "?field:bmp_name=" +
-        UrlEncode(Text(DefaultValue($feature.BMP_Name, ""))) +
-        "&field:facility_type=" +
-        UrlEncode(Text(DefaultValue($feature.Facility_Type, ""))) +
-        "&field:swm_tracking_number=" +
-        UrlEncode(Text(DefaultValue($feature.SWM_Tracking_No, "")));
+// Determine the correct SWM field name
+var swmField = "swm_tracking_number";
+
+if (formName == "Permeable Pavement") {
+    swmField = "swm";
 }
 
+// Autofill fields for all four inspection forms
+formURL = formURL +
+    "?field:bmp_name=" +
+    UrlEncode(Text(DefaultValue($feature.BMP_Name, ""))) +
+    "&field:facility_type=" +
+    UrlEncode(Text(DefaultValue($feature.Facility_Type, ""))) +
+    "&field:" + swmField + "=" +
+    UrlEncode(Text(DefaultValue($feature.SWM_Tracking_No, "")));
 
 return {
     type: "text",
@@ -52,4 +50,3 @@ return {
           "' target='_blank'>Open " +
           formName + " Inspection</a>"
 };
-
