@@ -1,4 +1,5 @@
-
+# Retrieves submissions from all four Survey123 forms and combines their information
+# into CSV and JSON files
 from arcgis.gis import GIS
 from getpass import getpass
 from pathlib import Path

@@ -1,3 +1,5 @@
+# Connects to ArcGIS Online and lists the Survey123 forms in our specific group.
+# Used to test access to our forms during early development
 from arcgis.gis import GIS
 from getpass import getpass
 
