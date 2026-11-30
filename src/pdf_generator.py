@@ -1,3 +1,4 @@
+import json
 import pymupdf
 from pathlib import Path
 from datetime import datetime, timezone
@@ -34,12 +35,65 @@ def get_template(form_id):
 
     return report
 
+# Converting the ArcGIS timestamps into readable dates
+def format_date(value):
+    if value is None:
+        return ""
+
+    # Converting from milliseconds to seconds
+    if isinstance(value,(int, float)):
+        date = datetime.fromtimestamp(value / 1000, tz=timezone.utc)
+        return date.strftime("%m/%d/%Y")
+    
+    return str(value)
+
+# Inserting text into the PDF page
+def  insert_answer(page, x, y, value, font_size=9):
+    if value is None or value == "":
+        return
+    page.insert_text((x,y), str(value), fontsize=font_size, color=(0, 0, 1))
+
+# Populating the common inspection information
+def fill_common_fields(report, inspection):
+    page = report[0]
+    answers = inspection["answers"]
+
+    insert_answer(page, 140, 102, 
+                  format_date(answers.get("date_of_inspection")))
+
+    insert_answer( page, 360, 102, answers.get("bmp_name"),
+        font_size=7)
+
+    insert_answer( page, 638, 102,
+        answers.get("planbmp_if_applicable"))
+
+
+
+
+
+##################### Main ############################
+
 # Temporarily tests PDF template extraction
 if __name__ == "__main__":
+
+    # Store the keys of the report from the user input
     form_id = input("Survey123 Form Item ID: ").strip()
+    object_id = input("Inspection ObjectID: ").strip()
+
+    # 
+    json_path = (PROJECT_ROOT / "data" / "pdf_inputs" / f"{form_id}_{object_id}.json")
+
+    with open(json_path, "r", encoding="utf-8") as file:
+        inspection = json.load(file)
+    
     report = get_template(form_id)
+    
+    fill_common_fields(report, inspection)
+    
     OUTPUT_FOLDER.mkdir(parents=True, exist_ok=True)
-    output_path = OUTPUT_FOLDER / "test_template.pdf"
+    
+    output_path = OUTPUT_FOLDER / "test_filled.pdf"
+    
     report.save(output_path)
     report.close()
 
