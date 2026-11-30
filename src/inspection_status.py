@@ -1,6 +1,9 @@
 from arcgis.gis import GIS
 from getpass import getpass
 
+# python.exe inspection_status.py 
+# Command to run in the virtual enviornment 
+
 # Take the user's username and password pair
 username = input("ArcGIS Username:")
 password = getpass("ArcGIS Password:")
@@ -17,11 +20,11 @@ if item is None or not item.layers:
 layer = item.layers[0]
 
 # Retrive a small sample of records
-features = layer.query(where="1=1", out_fields="*", return_geometry=False, result_record_count=5)
+features = layer.query(where="1=1", out_fields="*", return_geometry=False, result_record_count=10)
 
 # Display the available inspecton information
 for i, feature in enumerate(features.features, start=1):
     print(f"\n---- Facility {i} ---")
 
-    for field, value in feature.attributes.item():
+    for field, value in feature.attributes.items():
         print(f"{field}: {value}")
