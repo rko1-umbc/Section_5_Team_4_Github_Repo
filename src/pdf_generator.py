@@ -48,28 +48,197 @@ def format_date(value):
     return str(value)
 
 # Inserting text into the PDF page
-def  insert_answer(page, x, y, value, font_size=9):
+def  insert_answer(page, x, y, value, font_size=12):
     if value is None or value == "":
         return
     page.insert_text((x,y), str(value), fontsize=font_size, color=(0, 0, 1))
 
-# Populating the common inspection information
+# Finds an answer using possible field names
+def get_answer(answers, *field_names):
+    for field in field_names:
+        value = answers.get(field)
+
+        if value is not None and value != "":
+            return value
+
+    return ""
+
+# Finds a printed label and inserts the answer next to it
+def fill_text_field(page, label, value, max_width=100):
+
+    if value is None or value == "":
+        return
+
+    locations = page.search_for(label)
+
+    if not locations:
+        print("Label not found:", label)
+        return
+
+    location = locations[0]
+
+    font_size = 12
+
+    # Reduces the font size for longer answers
+    while pymupdf.get_text_length(
+        str(value), fontsize=font_size
+    ) > max_width and font_size > 5:
+        font_size -= 0.25
+
+    insert_answer(
+        page,
+        location.x1 + 3,
+        location.y1 - 3,
+        value,
+        font_size
+    )
+
+# Populates information shared across all four forms
 def fill_common_fields(report, inspection):
+
     page = report[0]
     answers = inspection["answers"]
 
-    insert_answer(page, 140, 102, 
-                  format_date(answers.get("date_of_inspection")))
+    fill_text_field(
+        page, "Date of Inspection:",
+        format_date(get_answer( answers, 
+            "date_of_inspection",
+            "_date_of_inspection")), 80
+    )
 
-    insert_answer( page, 360, 102, answers.get("bmp_name"),
-        font_size=7)
+    fill_text_field(
+        page, "Project/BMP Name:",
+        answers.get("bmp_name"), 110
+    )
 
-    insert_answer( page, 638, 102,
-        answers.get("planbmp_if_applicable"))
+    fill_text_field(
+        page, "Plan/BMP # if applicable:",
+        get_answer(
+            answers, "planbmp_if_applicable",
+            "planbmp_number_if_applicable"
+        ), 65
+    )
 
+    fill_text_field(
+        page, "Date BMP Placed into Service:",
+        format_date(
+            answers.get("date_bmp_placed_into_service")
+        ), 100
+    )
 
+    fill_text_field(
+        page, "Site Address:",
+        answers.get("site_address"), 280
+    )
 
+    fill_text_field(
+        page, "Verification Inspector:",
+        get_answer(
+            answers, "verification_inspector",
+            "_verification_inspector"
+        ), 130
+    )
 
+    fill_text_field(
+        page, "Inspector Credential(s):",
+        answers.get("inspector_credentials"), 160
+    )
+
+    fill_text_field(
+        page, "Photo #s Taken at Site:",
+        answers.get("photo_s_taken_at_site"), 130
+    )
+
+# Marks a checkbox next to a printed option
+def mark_checkbox(page, label, clip=None, offset=11):
+
+    locations = page.search_for(label, clip=clip)
+
+    if not locations:
+        print("Checkbox not found:", label)
+        return
+
+    location = locations[0]
+
+    # Finds the center of the checkbox
+    x = location.x0 - offset
+    y = (location.y0 + location.y1) / 2 - 3
+
+    # Draws a blue X inside the checkbox
+    page.draw_line( (x - 3, y - 4),
+        (x + 3, y + 4), color=(0, 0, 1), width=1.2
+    )
+
+    page.draw_line( (x - 3, y + 4), (x + 3, y - 4), 
+                   color=(0, 0, 1), width=1.2
+    )
+
+# Populates the common inspection checkboxes
+def fill_common_checkboxes(report, inspection):
+
+    page = report[0]
+    answers = inspection["answers"]
+
+    # Type of inspection
+    inspection_type = answers.get("type_of_inspection")
+
+    if inspection_type:
+        if inspection_type.startswith("Verification 1"):
+            mark_checkbox(page, "Verification 1")
+
+        elif inspection_type.startswith("Verification Re"):
+            mark_checkbox(page, "Verification Re-Inspection")
+
+    # BMP type
+    bmp_type = answers.get("bmp_type")
+
+    bmp_options = [
+        "Stormwater Retrofit",
+        "New LID Practice",
+        "Old Stormwater Practice",
+        "Homeowner BMP"
+    ]
+
+    if bmp_type in bmp_options:
+        mark_checkbox(page, bmp_type)
+
+    # Whether the BMP is still present
+    still_present = answers.get("is_bmp_still_present")
+
+    locations = page.search_for("Is BMP Still Present?")
+
+    if locations and still_present in ["Yes", "No"]:
+
+        location = locations[0]
+
+        # Restricts the search to the correct row
+        area = pymupdf.Rect(
+            location.x1,
+            location.y0 - 5,
+            page.rect.width,
+            location.y1 + 5
+        )
+
+        mark_checkbox(
+            page, still_present.upper(), clip=area
+        )
+
+# Marks the final verification result
+
+def fill_final_verification(report, inpsection):
+    page = report[-1]
+    answers = inspection["answers"]
+
+    verification = answers.get("fina;_bmp_verification")
+
+    if not verification: 
+        return
+    if verification.startswith("BMP is functioning"):
+        mark_checkbox(page, "BMP is functioning properly", offset=15)
+    elif verification.startswith("BMP requires corrective"):
+        mark_checkbox(page, "BMP requires corrective", offset=15)
+    elif verification.startswith("BMP recommended"):
+        mark_checkbox(page, "BMP recommended to be downgraded", offset=15)
 
 ##################### Main ############################
 
@@ -89,6 +258,8 @@ if __name__ == "__main__":
     report = get_template(form_id)
     
     fill_common_fields(report, inspection)
+    fill_common_checkboxes(report, inspection)
+    fill_final_verification(report, inspection)
     
     OUTPUT_FOLDER.mkdir(parents=True, exist_ok=True)
     
